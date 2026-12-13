@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  filterFamilyPortraits,
+  getAvailableYears,
   getPersonPortraits,
   getPersonRelationships,
   nextSlideIndex,
@@ -85,5 +87,48 @@ describe('slideshow helpers', () => {
       month: '1',
       day: '',
     });
+  });
+
+  it('extracts sorted unique years and filters family portraits by year', () => {
+    const portraits: GraphPortrait[] = [
+      {
+        id: '1',
+        collection_id: 'c',
+        person_id: 'p1',
+        source: 'tree',
+        image: 'a.jpg',
+        taken_at: '2014-05-01',
+        date_precision: 'month',
+        uploaded_by: 'u1',
+        created: '2026-01-01',
+      },
+      {
+        id: '2',
+        collection_id: 'c',
+        person_id: 'p2',
+        source: 'album',
+        image: 'b.jpg',
+        taken_at: '2014-11-12',
+        date_precision: 'day',
+        uploaded_by: 'u2',
+        created: '2026-01-02',
+      },
+      {
+        id: '3',
+        collection_id: 'c',
+        person_id: 'p1',
+        source: 'album',
+        image: 'c.jpg',
+        taken_at: '2026-01-01',
+        date_precision: 'year',
+        uploaded_by: 'u1',
+        created: '2026-01-03',
+      },
+    ];
+
+    expect(getAvailableYears(portraits)).toEqual(['2014', '2026']);
+    expect(filterFamilyPortraits(portraits, 'all').map((p) => p.id)).toEqual(['1', '2', '3']);
+    expect(filterFamilyPortraits(portraits, '2014').map((p) => p.id)).toEqual(['1', '2']);
+    expect(filterFamilyPortraits(portraits, '2026').map((p) => p.id)).toEqual(['3']);
   });
 });

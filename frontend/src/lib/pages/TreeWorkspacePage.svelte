@@ -1,5 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import FamilySlideshowModal from '../components/slideshow/FamilySlideshowModal.svelte';
   import NodeSlideshowModal from '../components/slideshow/NodeSlideshowModal.svelte';
   import PortraitUploadModal from '../components/slideshow/PortraitUploadModal.svelte';
   import AddRelativeModal from '../components/tree/AddRelativeModal.svelte';
@@ -36,6 +37,7 @@
   let selectedPerson = $state<GraphPerson | null>(null);
   let addRelativeOpen = $state(false);
   let uploadTargetPerson = $state<GraphPerson | null>(null);
+  let familySlideshowOpen = $state(false);
 
   let searchQuery = $state('');
   let focusNodeId = $state<string | null>(null);
@@ -209,6 +211,15 @@
 
         <button
           type="button"
+          disabled={graph.portraits.length === 0}
+          onclick={() => (familySlideshowOpen = true)}
+          class="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100 disabled:opacity-40"
+        >
+          Family Slideshow ({graph.portraits.length})
+        </button>
+
+        <button
+          type="button"
           onclick={() => (addRelativeOpen = true)}
           class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
         >
@@ -252,7 +263,7 @@
   {/if}
 </div>
 
-{#if selectedPerson && graph && !addRelativeOpen && !uploadTargetPerson}
+{#if selectedPerson && graph && !addRelativeOpen && !uploadTargetPerson && !familySlideshowOpen}
   <NodeSlideshowModal
     person={selectedPerson}
     people={graph.people}
@@ -290,5 +301,15 @@
     currentTreeId={graph.tree.id}
     onClose={() => (uploadTargetPerson = null)}
     onUploaded={handlePortraitUploaded}
+  />
+{/if}
+
+{#if familySlideshowOpen && graph}
+  <FamilySlideshowModal
+    treeName={graph.tree.name}
+    people={graph.people}
+    portraits={graph.portraits}
+    {fileToken}
+    onClose={() => (familySlideshowOpen = false)}
   />
 {/if}

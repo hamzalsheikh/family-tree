@@ -13,6 +13,26 @@ export function getPersonPortraits(
   return portraits.filter((pt) => pt.person_id === personId);
 }
 
+export function getAvailableYears(portraits: GraphPortrait[]): string[] {
+  const years = new Set<string>();
+  for (const pt of portraits) {
+    if (pt.taken_at.length >= 4) {
+      years.add(pt.taken_at.slice(0, 4));
+    }
+  }
+  return [...years].sort();
+}
+
+export function filterFamilyPortraits(
+  portraits: GraphPortrait[],
+  yearFilter: string,
+): GraphPortrait[] {
+  if (!yearFilter || yearFilter === 'all') {
+    return portraits;
+  }
+  return portraits.filter((pt) => pt.taken_at.startsWith(yearFilter));
+}
+
 export function nextSlideIndex(current: number, total: number): number {
   if (total <= 0) return 0;
   return (current + 1) % total;
