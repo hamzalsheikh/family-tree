@@ -3,7 +3,7 @@
 Concise operating rules for AI coding agents working in this repository. Architecture and product scope live in `docs/DESIGN.md`; human-facing setup lives in `README.md`.
 
 ## Workflow
-- **Commit-sized changes:** Keep every implementation step small, focused, and reviewable. Pause for user review between commits; do not run `git commit` unless explicitly asked.
+- **Commit-sized changes:** Keep every implementation step small, focused, and reviewable. Pause for user review between commits, suggest a concise commit message for each change, and do not run `git commit` unless explicitly asked.
 - **Keep `README.md` in sync:** Update `README.md` concisely whenever adding user-facing setup steps, commands, or routes. Keep it written for humans.
 - **Log meaningful decisions:** Append lasting architectural or trade-off decisions (and why) to `docs/DECISIONS.md`.
 - **Keep MVP scope lean:** Don't over-engineer or add deferred post-MVP features without asking.

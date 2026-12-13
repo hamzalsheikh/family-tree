@@ -2,6 +2,7 @@
   import AuthPage from './lib/pages/AuthPage.svelte';
   import JoinTreePage from './lib/pages/JoinTreePage.svelte';
   import TreesHubPage from './lib/pages/TreesHubPage.svelte';
+  import TreeWorkspacePage from './lib/pages/TreeWorkspacePage.svelte';
   import { router } from './lib/router.svelte';
   import { auth } from './lib/state/auth.svelte';
 </script>
@@ -59,22 +60,7 @@
     {:else if router.current.name === 'join'}
       <JoinTreePage code={router.current.code} />
     {:else if router.current.name === 'tree'}
-      <main class="mx-auto max-w-4xl px-6 py-12">
-        <div class="rounded-2xl border border-stone-200 bg-white p-8">
-          <h1 class="text-xl font-semibold text-stone-900">Tree Workspace</h1>
-          <p class="mt-2 text-sm text-stone-600">
-            Tree <code class="rounded bg-stone-100 px-1.5 py-0.5">{router.current.treeId}</code> —
-            interactive graph canvas comes in Phase 2.
-          </p>
-          <button
-            type="button"
-            onclick={() => router.navigate('/')}
-            class="mt-4 rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-100"
-          >
-            Back to My Trees
-          </button>
-        </div>
-      </main>
+      <TreeWorkspacePage treeId={router.current.treeId} />
     {:else if router.current.name === 'album'}
       <main class="mx-auto max-w-4xl px-6 py-12">
         <div class="rounded-2xl border border-stone-200 bg-white p-8">

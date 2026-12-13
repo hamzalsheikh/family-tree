@@ -29,3 +29,7 @@ Chronological log of technical and product decisions made during implementation 
 - **Decision:** Organize backend code into `internal/hooks` (`hooks.go`) and `internal/routes` (`routes.go`, `trees.go`, `invites.go`), with `Register` accepting the `core.App` interface.
 - **Why:** Lean structure for a small MVP with minimal boilerplate; accepting `core.App` lets production `*pocketbase.PocketBase` and test `*tests.TestApp` share the exact same wiring.
 - **Rejected:** Feature-sliced packages or separate handler/service layers (can refactor easily if a domain grows).
+
+### 2026-12-12 — Custom generation-row genealogy layout (`src/lib/layout/genealogy.ts`)
+- **Decision:** Implement a small, zero-dependency generation-row layout adapter with union junction nodes fed into `@xyflow/svelte` (`^2.1.0`), with `nodesDraggable={false}`.
+- **Why:** Standard DAG engines (`dagre`, plain `elkjs`) don't reliably place spouses side-by-side, and `relatives-tree` assumes a single focus root. A custom BFS generation + couple-unit barycenter layout handles arbitrary collaborative graphs (in-laws, remarriages, single parents) cleanly and deterministically.

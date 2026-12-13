@@ -1,0 +1,82 @@
+<script lang="ts">
+  import { Handle, Position, type NodeProps } from '@xyflow/svelte';
+  import type { PersonNodeData } from '../../layout/genealogy';
+
+  let { data }: NodeProps & { data: PersonNodeData } = $props();
+
+  const initials = $derived.by(() => {
+    const name = (data.person.display_name || '?').trim();
+    const parts = name.split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return '?';
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  });
+
+  const yearsLabel = $derived.by(() => {
+    const birth = data.person.birth_date?.slice(0, 4);
+    const death = data.person.death_date?.slice(0, 4);
+    if (birth && death) return `${birth}–${death}`;
+    if (birth) return `b. ${birth}`;
+    if (death) return `d. ${death}`;
+    return '';
+  });
+</script>
+
+<div
+  class="group relative flex w-[140px] flex-col items-center select-none transition-opacity {data.dimmed
+    ? 'opacity-35'
+    : 'opacity-100'}"
+>
+  <Handle id="top" type="target" position={Position.Top} class="!h-1.5 !w-1.5 !border-0 !bg-transparent" />
+  <Handle id="left" type="source" position={Position.Left} style="top: 48px;" class="!h-1.5 !w-1.5 !border-0 !bg-transparent" />
+  <Handle id="right" type="source" position={Position.Right} style="top: 48px;" class="!h-1.5 !w-1.5 !border-0 !bg-transparent" />
+  <Handle id="bottom" type="source" position={Position.Bottom} class="!h-1.5 !w-1.5 !border-0 !bg-transparent" />
+
+  <div class="relative">
+    <button
+      type="button"
+      onclick={() => data.onSelect?.(data.person)}
+      title={data.person.display_name || 'Unnamed relative'}
+      class="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 {data.person.claimed
+        ? 'border-[3px] border-emerald-600'
+        : 'border-2 border-dashed border-stone-400 bg-stone-50'}"
+    >
+      {#if data.portraitUrl}
+        <img
+          src={data.portraitUrl}
+          alt={data.person.display_name}
+          class="h-full w-full object-cover"
+          draggable="false"
+        />
+      {:else}
+        <span class="text-xl font-semibold tracking-wide text-stone-500">{initials}</span>
+      {/if}
+    </button>
+
+    {#if data.onAddRelative}
+      <button
+        type="button"
+        aria-label="Add relative for {data.person.display_name}"
+        title="Add parent, partner, or child"
+        onclick={(event) => {
+          event.stopPropagation();
+          data.onAddRelative?.(data.person);
+        }}
+        class="nodrag absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center rounded-full border border-stone-200 bg-white text-sm font-bold text-stone-700 shadow-sm transition hover:border-emerald-600 hover:bg-emerald-700 hover:text-white"
+      >
+        +
+      </button>
+    {/if}
+  </div>
+
+  <div class="mt-2 w-full text-center">
+    <p class="truncate text-sm font-semibold text-stone-900">
+      {data.person.display_name || 'Unnamed'}
+    </p>
+    {#if yearsLabel}
+      <p class="text-xs text-stone-500">{yearsLabel}</p>
+    {:else if !data.person.claimed}
+      <p class="text-[11px] text-stone-400">Placeholder</p>
+    {/if}
+  </div>
+</div>
