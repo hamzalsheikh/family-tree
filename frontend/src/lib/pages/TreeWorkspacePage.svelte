@@ -1,5 +1,7 @@
 <script lang="ts">
+  import AddRelativeModal from '../components/tree/AddRelativeModal.svelte';
   import TreeCanvas from '../components/tree/TreeCanvas.svelte';
+  import { formatPartialDate } from '../dates';
   import { buildGenealogyLayout } from '../layout/genealogy';
   import { buildPortraitUrl, getFileToken, pb } from '../pb';
   import { router } from '../router.svelte';
@@ -12,10 +14,19 @@
   let loading = $state(true);
   let errorMessage = $state('');
   let copiedInvite = $state(false);
+
   let selectedPerson = $state<GraphPerson | null>(null);
+  let addRelativeAnchor = $state<GraphPerson | null>(null);
+
+  let searchQuery = $state('');
+  let focusNodeId = $state<string | null>(null);
+  let focusTick = $state(0);
 
   async function loadGraph(id: string) {
-    loading = true;
+    const firstLoad = graph === null;
+    if (firstLoad) {
+      loading = true;
+    }
     errorMessage = '';
     try {
       const [graphRes, token] = await Promise.all([
@@ -36,6 +47,21 @@
   $effect(() => {
     void loadGraph(treeId);
   });
+
+  const searchMatches = $derived.by(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || !graph) return [];
+    return graph.people
+      .filter((p) => p.display_name.toLowerCase().includes(q))
+      .slice(0, 8);
+  });
+
+  function focusPerson(person: GraphPerson) {
+    focusNodeId = person.id;
+    focusTick += 1;
+    selectedPerson = person;
+    searchQuery = '';
+  }
 
   const layout = $derived.by(() => {
     if (!graph) {
@@ -59,6 +85,9 @@
         onSelectPerson: (person) => {
           selectedPerson = person;
         },
+        onAddRelative: (person) => {
+          addRelativeAnchor = person;
+        },
       },
     );
   });
@@ -71,6 +100,13 @@
     setTimeout(() => {
       copiedInvite = false;
     }, 2000);
+  }
+
+  async function handleRelativeCreated(newPersonId: string) {
+    addRelativeAnchor = null;
+    await loadGraph(treeId);
+    focusNodeId = newPersonId;
+    focusTick += 1;
   }
 </script>
 
@@ -96,6 +132,39 @@
 
     {#if graph}
       <div class="flex items-center gap-2">
+        <div class="relative">
+          <label for="tree-search" class="sr-only">Search people in this tree</label>
+          <input
+            id="tree-search"
+            type="search"
+            bind:value={searchQuery}
+            placeholder="Find a relative..."
+            class="w-44 rounded-lg border border-stone-300 px-3 py-1.5 text-xs focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20 sm:w-56"
+          />
+          {#if searchMatches.length > 0}
+            <ul
+              class="absolute right-0 left-0 z-20 mt-1 max-h-60 overflow-auto rounded-xl border border-stone-200 bg-white py-1 shadow-lg"
+            >
+              {#each searchMatches as person (person.id)}
+                <li>
+                  <button
+                    type="button"
+                    onclick={() => focusPerson(person)}
+                    class="flex w-full items-center justify-between px-3 py-2 text-left text-xs hover:bg-stone-100"
+                  >
+                    <span class="font-medium text-stone-900">{person.display_name}</span>
+                    {#if person.birth_date}
+                      <span class="text-stone-400">
+                        {formatPartialDate(person.birth_date, person.birth_precision)}
+                      </span>
+                    {/if}
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+
         <button
           type="button"
           onclick={copyInviteLink}
@@ -124,7 +193,7 @@
         </button>
       </div>
     {:else}
-      <TreeCanvas nodes={layout.nodes} edges={layout.edges} />
+      <TreeCanvas nodes={layout.nodes} edges={layout.edges} {focusNodeId} {focusTick} />
 
       {#if selectedPerson}
         <aside class="absolute top-4 right-4 z-10 w-72 rounded-2xl border border-stone-200 bg-white p-4 shadow-md">
@@ -144,9 +213,24 @@
               ×
             </button>
           </div>
+
           {#if selectedPerson.birth_date}
-            <p class="mt-2 text-xs text-stone-600">Born: {selectedPerson.birth_date}</p>
+            <p class="mt-2 text-xs text-stone-600">
+              Born: {formatPartialDate(selectedPerson.birth_date, selectedPerson.birth_precision)}
+            </p>
           {/if}
+
+          <div class="mt-4 flex gap-2">
+            <button
+              type="button"
+              onclick={() => {
+                addRelativeAnchor = selectedPerson;
+              }}
+              class="flex-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+            >
+              + Add Relative
+            </button>
+          </div>
           <p class="mt-3 text-xs text-stone-400">
             Portrait slideshow & editing arrive in Phase 3.
           </p>
@@ -155,3 +239,14 @@
     {/if}
   </div>
 </div>
+
+{#if addRelativeAnchor && graph}
+  <AddRelativeModal
+    treeId={graph.tree.id}
+    anchorPerson={addRelativeAnchor}
+    unions={graph.unions}
+    unionChildren={graph.union_children}
+    onClose={() => (addRelativeAnchor = null)}
+    onCreated={handleRelativeCreated}
+  />
+{/if}

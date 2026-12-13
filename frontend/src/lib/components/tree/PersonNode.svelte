@@ -35,9 +35,10 @@
   <div class="relative">
     <button
       type="button"
+      onpointerdown={(event) => event.stopPropagation()}
       onclick={() => data.onSelect?.(data.person)}
       title={data.person.display_name || 'Unnamed relative'}
-      class="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 {data.person.claimed
+      class="nodrag nopan relative flex h-24 w-24 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-white shadow-sm transition hover:scale-105 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:ring-offset-2 {data.person.claimed
         ? 'border-[3px] border-emerald-600'
         : 'border-2 border-dashed border-stone-400 bg-stone-50'}"
     >
@@ -58,11 +59,12 @@
         type="button"
         aria-label="Add relative for {data.person.display_name}"
         title="Add parent, partner, or child"
+        onpointerdown={(event) => event.stopPropagation()}
         onclick={(event) => {
           event.stopPropagation();
           data.onAddRelative?.(data.person);
         }}
-        class="nodrag absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center rounded-full border border-stone-200 bg-white text-sm font-bold text-stone-700 shadow-sm transition hover:border-emerald-600 hover:bg-emerald-700 hover:text-white"
+        class="nodrag nopan absolute -right-1 -bottom-1 z-10 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-stone-200 bg-white text-sm font-bold text-stone-700 shadow-sm transition hover:border-emerald-600 hover:bg-emerald-700 hover:text-white"
       >
         +
       </button>

@@ -10,15 +10,20 @@
   } from '@xyflow/svelte';
   import '@xyflow/svelte/dist/style.css';
   import type { FamilyNode } from '../../layout/genealogy';
+  import CanvasFocusController from './CanvasFocusController.svelte';
   import PersonNode from './PersonNode.svelte';
   import UnionNode from './UnionNode.svelte';
 
   let {
     nodes,
     edges,
+    focusNodeId = null,
+    focusTick = 0,
   }: {
     nodes: FamilyNode[];
     edges: Edge[];
+    focusNodeId?: string | null;
+    focusTick?: number;
   } = $props();
 
   const nodeTypes: NodeTypes = {
@@ -52,5 +57,6 @@
     <Background variant={BackgroundVariant.Dots} gap={24} size={1.2} />
     <Controls showLock={false} />
     <MiniMap pannable zoomable />
+    <CanvasFocusController nodes={flowNodes} {focusNodeId} {focusTick} />
   </SvelteFlow>
 </div>
