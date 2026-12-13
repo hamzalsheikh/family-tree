@@ -1,7 +1,7 @@
 <script lang="ts">
   import { formatPartialDate, normalizePartialDate } from '../../dates';
   import { attachModalDialog } from '../../dialog';
-  import { buildPortraitUrl, pb } from '../../pb';
+  import { buildPortraitUrl, getFileToken, pb } from '../../pb';
   import {
     getPersonPortraits,
     getPersonRelationships,
@@ -48,9 +48,16 @@
   let activeTab = $state<'slideshow' | 'details'>('slideshow');
   let activeIndex = $state(0);
   let playing = $state(false);
+  let activeToken = $state('');
+  let lastPersonId = '';
+  let retriedImageId = '';
 
   const personPortraits = $derived(getPersonPortraits(portraits, person.id));
-  const currentPortrait = $derived(personPortraits[activeIndex] ?? null);
+  const safeIndex = $derived(
+    personPortraits.length > 0 ? Math.min(activeIndex, personPortraits.length - 1) : 0,
+  );
+  const currentPortrait = $derived(personPortraits[safeIndex] ?? null);
+  const effectiveToken = $derived(activeToken || fileToken);
   const canUpload = $derived(!person.claimed || person.owned_by_me);
   const canEditDetails = $derived(!person.claimed || person.owned_by_me);
   const relationships = $derived(
@@ -72,9 +79,18 @@
   let detailsSaved = $state(false);
 
   $effect(() => {
-    const list = getPersonPortraits(portraits, person.id);
-    activeIndex = list.length > 0 ? list.length - 1 : 0;
-    playing = false;
+    const pid = person.id;
+    if (pid !== lastPersonId) {
+      lastPersonId = pid;
+      const list = getPersonPortraits(portraits, pid);
+      activeIndex = list.length > 0 ? list.length - 1 : 0;
+      playing = false;
+
+      // Ensure a fresh file token when opening or switching to a person.
+      void getFileToken().then((t) => {
+        activeToken = t;
+      });
+    }
 
     editName = person.display_name;
     const b = splitDateParts(person.birth_date, person.birth_precision);
@@ -107,7 +123,7 @@
   });
 
   const fullImageUrl = $derived(
-    currentPortrait && fileToken
+    currentPortrait && effectiveToken
       ? buildPortraitUrl(
           {
             id: currentPortrait.id,
@@ -115,19 +131,39 @@
             collectionName: 'portraits',
           },
           currentPortrait.image,
-          fileToken,
+          effectiveToken,
         )
       : '',
   );
+
+  async function handleImageError() {
+    if (!currentPortrait || retriedImageId === currentPortrait.id) return;
+    retriedImageId = currentPortrait.id;
+    try {
+      activeToken = await getFileToken(true);
+    } catch {
+      // Ignore refresh error; browser already shows alt text.
+    }
+  }
+
+  function goPrev() {
+    playing = false;
+    activeIndex = prevSlideIndex(safeIndex, personPortraits.length);
+  }
+
+  function goNext() {
+    playing = false;
+    activeIndex = nextSlideIndex(safeIndex, personPortraits.length);
+  }
 
   function handleKeyDown(event: KeyboardEvent) {
     if (activeTab !== 'slideshow' || personPortraits.length <= 1) return;
     if (event.key === 'ArrowRight') {
       event.preventDefault();
-      activeIndex = nextSlideIndex(activeIndex, personPortraits.length);
+      goNext();
     } else if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      activeIndex = prevSlideIndex(activeIndex, personPortraits.length);
+      goPrev();
     }
   }
 
@@ -190,9 +226,9 @@
   {...({ closedby: 'any' } as Record<string, unknown>)}
   aria-labelledby="node-slideshow-title"
   onkeydown={handleKeyDown}
-  class="m-auto hidden max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-2xl open:flex"
+  class="m-auto hidden max-h-[90vh] w-[min(92vw,48rem)] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white p-0 shadow-2xl open:flex"
 >
-  <header class="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 px-5 py-3.5">
+  <header class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-stone-200 px-5 py-3.5">
     <div class="min-w-0">
       <div class="flex items-center gap-2">
         <h1 id="node-slideshow-title" class="truncate text-lg font-semibold text-stone-900">
@@ -266,45 +302,42 @@
 
   {#if activeTab === 'slideshow'}
     {#if currentPortrait}
-      <div class="relative flex flex-1 flex-col items-center justify-center bg-stone-950 px-12 py-4">
+      <div class="relative flex h-[52vh] min-h-[260px] w-full shrink-0 items-center justify-center overflow-hidden bg-stone-950 px-14 py-4">
         {#if personPortraits.length > 1}
           <button
             type="button"
-            onclick={() => {
-              playing = false;
-              activeIndex = prevSlideIndex(activeIndex, personPortraits.length);
-            }}
+            onclick={goPrev}
             aria-label="Previous portrait"
-            class="absolute left-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-lg text-white backdrop-blur-xs transition hover:bg-white/25"
+            class="absolute left-3 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/20 text-xl text-white backdrop-blur-xs transition hover:bg-white/35"
           >
             ‹
           </button>
         {/if}
 
         {#if fullImageUrl}
-          <img
-            src={fullImageUrl}
-            alt={currentPortrait.caption || person.display_name}
-            class="max-h-[52vh] w-auto max-w-full rounded-lg object-contain"
-          />
+          {#key currentPortrait.id + ':' + effectiveToken}
+            <img
+              src={fullImageUrl}
+              alt={currentPortrait.caption || person.display_name}
+              onerror={handleImageError}
+              class="h-full w-full rounded-lg object-contain"
+            />
+          {/key}
         {/if}
 
         {#if personPortraits.length > 1}
           <button
             type="button"
-            onclick={() => {
-              playing = false;
-              activeIndex = nextSlideIndex(activeIndex, personPortraits.length);
-            }}
+            onclick={goNext}
             aria-label="Next portrait"
-            class="absolute right-3 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-lg text-white backdrop-blur-xs transition hover:bg-white/25"
+            class="absolute right-3 z-10 flex h-10 w-10 cursor-pointer items-center justify-center rounded-full bg-white/20 text-xl text-white backdrop-blur-xs transition hover:bg-white/35"
           >
             ›
           </button>
         {/if}
       </div>
 
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 bg-white px-5 py-2.5">
+      <div class="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-stone-200 bg-white px-5 py-2.5">
         <div class="min-w-0">
           <p class="text-sm font-semibold text-stone-900">
             {formatPartialDate(currentPortrait.taken_at, currentPortrait.date_precision)}
@@ -314,7 +347,7 @@
           </p>
           <p class="text-[11px] text-stone-400">
             {currentPortrait.source === 'album' ? 'Shared from personal album' : 'Tree placeholder photo'}
-            · {activeIndex + 1} of {personPortraits.length}
+            · {safeIndex + 1} of {personPortraits.length}
           </p>
         </div>
 
@@ -331,8 +364,8 @@
 
       <TimelineStrip
         portraits={personPortraits}
-        {fileToken}
-        {activeIndex}
+        fileToken={effectiveToken}
+        activeIndex={safeIndex}
         onSelect={(idx) => {
           playing = false;
           activeIndex = idx;

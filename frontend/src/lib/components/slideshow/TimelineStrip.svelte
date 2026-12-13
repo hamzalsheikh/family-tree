@@ -18,7 +18,7 @@
 
 {#if portraits.length > 0}
   <div
-    class="flex gap-2.5 overflow-x-auto border-t border-stone-200 bg-stone-50 px-5 py-3"
+    class="flex shrink-0 gap-2.5 overflow-x-auto border-t border-stone-200 bg-stone-50 px-5 py-3"
     role="tablist"
     aria-label="Chronological portrait timeline"
   >
