@@ -132,7 +132,7 @@
       } else {
         const profile = await pb
           .collection('profiles')
-          .getFirstListItem(`owner_user = "${userId}"`);
+          .getFirstListItem(pb.filter('owner_user = {:userId}', { userId }));
         formData.append('profile', profile.id);
         const created = await pb.collection('portraits').create(formData);
 

@@ -10,6 +10,7 @@ export interface PersonNodeData extends Record<string, unknown> {
   memorial: boolean;
   onSelect?: (person: GraphPerson) => void;
   onAddPhoto?: (person: GraphPerson) => void;
+  onImageError?: () => void;
 }
 
 export interface UnionNodeData extends Record<string, unknown> {
@@ -23,6 +24,7 @@ export interface LayoutOptions {
   resolvePortraitUrl?: (portrait: GraphPortrait) => string;
   onSelectPerson?: (person: GraphPerson) => void;
   onAddPhoto?: (person: GraphPerson) => void;
+  onImageError?: () => void;
 }
 
 const NODE_W = 140;
@@ -235,6 +237,7 @@ export function buildGenealogyLayout(
         onSelect: options.onSelectPerson,
         onAddPhoto:
           !p.claimed || p.owned_by_me ? options.onAddPhoto : undefined,
+        onImageError: options.onImageError,
       },
     });
   }

@@ -49,6 +49,7 @@
             in:fade={{ duration: 220 }}
             src={data.portraitUrl}
             alt={data.person.display_name}
+            onerror={() => data.onImageError?.()}
             class="h-full w-full object-cover {data.memorial ? 'grayscale-[35%]' : ''}"
             draggable="false"
           />

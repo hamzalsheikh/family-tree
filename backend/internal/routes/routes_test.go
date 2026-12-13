@@ -441,3 +441,72 @@ func TestGetTreeGraph(t *testing.T) {
 	}
 	allowed.Test(t)
 }
+
+func TestDirectPeopleUpdateGuardsProfileAndTree(t *testing.T) {
+	app := setupTestApp(t)
+	owner, ownerToken := createUserAndToken(t, app, "owner@example.com", "Owner")
+	other, _ := createUserAndToken(t, app, "other@example.com", "Other")
+	otherProf, _ := app.FindFirstRecordByFilter("profiles", "owner_user = {:id}", dbx.Params{"id": other.Id})
+
+	treesCol, _ := app.FindCollectionByNameOrId("trees")
+	treeA := core.NewRecord(treesCol)
+	treeA.Set("name", "Tree A")
+	treeA.Set("invite_code", "guardA")
+	treeA.Set("created_by", owner.Id)
+	if err := app.Save(treeA); err != nil {
+		t.Fatalf("save treeA: %v", err)
+	}
+	treeB := core.NewRecord(treesCol)
+	treeB.Set("name", "Tree B")
+	treeB.Set("invite_code", "guardB")
+	treeB.Set("created_by", owner.Id)
+	if err := app.Save(treeB); err != nil {
+		t.Fatalf("save treeB: %v", err)
+	}
+
+	memCol, _ := app.FindCollectionByNameOrId("tree_memberships")
+	mem := core.NewRecord(memCol)
+	mem.Set("tree", treeA.Id)
+	mem.Set("user", owner.Id)
+	mem.Set("role", "owner")
+	if err := app.Save(mem); err != nil {
+		t.Fatalf("save membership: %v", err)
+	}
+
+	peopleCol, _ := app.FindCollectionByNameOrId("people")
+	placeholder := core.NewRecord(peopleCol)
+	placeholder.Set("tree", treeA.Id)
+	placeholder.Set("display_name", "Grandma")
+	if err := app.Save(placeholder); err != nil {
+		t.Fatalf("save placeholder: %v", err)
+	}
+
+	forbidProfile := tests.ApiScenario{
+		Name:   "cannot claim placeholder directly via people PATCH",
+		Method: http.MethodPatch,
+		URL:    "/api/collections/people/records/" + placeholder.Id,
+		Headers: map[string]string{
+			"Authorization": ownerToken,
+		},
+		Body:                  strings.NewReader(`{"profile":"` + otherProf.Id + `"}`),
+		ExpectedStatus:        http.StatusForbidden,
+		ExpectedContent:       []string{`"status":403`},
+		TestAppFactory:        func(t testing.TB) *tests.TestApp { return app },
+		DisableTestAppCleanup: true,
+	}
+	forbidProfile.Test(t)
+
+	forbidTree := tests.ApiScenario{
+		Name:   "cannot move placeholder to another tree via people PATCH",
+		Method: http.MethodPatch,
+		URL:    "/api/collections/people/records/" + placeholder.Id,
+		Headers: map[string]string{
+			"Authorization": ownerToken,
+		},
+		Body:            strings.NewReader(`{"tree":"` + treeB.Id + `"}`),
+		ExpectedStatus:  http.StatusForbidden,
+		ExpectedContent: []string{`"status":403`},
+		TestAppFactory:  func(t testing.TB) *tests.TestApp { return app },
+	}
+	forbidTree.Test(t)
+}

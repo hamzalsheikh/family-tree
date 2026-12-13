@@ -162,3 +162,100 @@ func TestPortraitXORValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestSameTreeIntegrityHooks(t *testing.T) {
+	app := newTestApp(t)
+	user := createUser(t, app, "owner@example.com", "Owner")
+
+	treesCol, _ := app.FindCollectionByNameOrId("trees")
+	newTree := func(code string) *core.Record {
+		tr := core.NewRecord(treesCol)
+		tr.Set("name", "Tree "+code)
+		tr.Set("invite_code", code)
+		tr.Set("created_by", user.Id)
+		if err := app.Save(tr); err != nil {
+			t.Fatalf("save tree %s: %v", code, err)
+		}
+		return tr
+	}
+	treeA := newTree("treeA")
+	treeB := newTree("treeB")
+
+	peopleCol, _ := app.FindCollectionByNameOrId("people")
+	newPerson := func(treeID, name string) *core.Record {
+		p := core.NewRecord(peopleCol)
+		p.Set("tree", treeID)
+		p.Set("display_name", name)
+		if err := app.Save(p); err != nil {
+			t.Fatalf("save person %s: %v", name, err)
+		}
+		return p
+	}
+	pA1 := newPerson(treeA.Id, "Alice")
+	pA2 := newPerson(treeA.Id, "Bob")
+	pA3 := newPerson(treeA.Id, "Charlie")
+	pB1 := newPerson(treeB.Id, "Outsider")
+
+	unionsCol, _ := app.FindCollectionByNameOrId("unions")
+	unionCases := []struct {
+		name    string
+		treeID  string
+		p1      string
+		p2      string
+		wantErr bool
+	}{
+		{name: "valid same-tree couple", treeID: treeA.Id, p1: pA1.Id, p2: pA2.Id, wantErr: false},
+		{name: "rejects self-union", treeID: treeA.Id, p1: pA1.Id, p2: pA1.Id, wantErr: true},
+		{name: "rejects cross-tree partner2", treeID: treeA.Id, p1: pA1.Id, p2: pB1.Id, wantErr: true},
+		{name: "rejects cross-tree partner1", treeID: treeA.Id, p1: pB1.Id, p2: "", wantErr: true},
+	}
+
+	var validUnion *core.Record
+	for _, tc := range unionCases {
+		t.Run("union/"+tc.name, func(t *testing.T) {
+			u := core.NewRecord(unionsCol)
+			u.Set("tree", tc.treeID)
+			u.Set("partner1", tc.p1)
+			u.Set("partner2", tc.p2)
+			err := app.Save(u)
+			if tc.wantErr && err == nil {
+				t.Fatalf("expected error, got nil")
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			if !tc.wantErr {
+				validUnion = u
+			}
+		})
+	}
+
+	ucCol, _ := app.FindCollectionByNameOrId("union_children")
+	childCases := []struct {
+		name    string
+		treeID  string
+		unionID string
+		childID string
+		wantErr bool
+	}{
+		{name: "valid same-tree child", treeID: treeA.Id, unionID: validUnion.Id, childID: pA3.Id, wantErr: false},
+		{name: "rejects cross-tree child", treeID: treeA.Id, unionID: validUnion.Id, childID: pB1.Id, wantErr: true},
+		{name: "rejects cross-tree union", treeID: treeB.Id, unionID: validUnion.Id, childID: pB1.Id, wantErr: true},
+	}
+
+	for _, tc := range childCases {
+		t.Run("union_children/"+tc.name, func(t *testing.T) {
+			uc := core.NewRecord(ucCol)
+			uc.Set("tree", tc.treeID)
+			uc.Set("union", tc.unionID)
+			uc.Set("child", tc.childID)
+			err := app.Save(uc)
+			if tc.wantErr && err == nil {
+				t.Fatalf("expected error, got nil")
+			}
+			if !tc.wantErr && err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+		})
+	}
+}

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import { indexSharesByPortrait, type PortraitShareRecord } from '../album';
   import PortraitUploadModal from '../components/slideshow/PortraitUploadModal.svelte';
   import { formatPartialDate } from '../dates';
@@ -28,28 +29,29 @@
   let pendingDeleteId = $state<string | null>(null);
   let busyKey = $state<string | null>(null);
 
-  async function loadAlbum() {
+  async function loadAlbum(showSpinner = false) {
     const userId = auth.user?.id;
     if (!userId) return;
 
-    const firstLoad = portraits.length === 0 && trees.length === 0;
-    if (firstLoad) loading = true;
+    if (showSpinner) {
+      loading = true;
+    }
     errorMessage = '';
 
     try {
       const [profile, treeList, token] = await Promise.all([
-        pb.collection('profiles').getFirstListItem(`owner_user = "${userId}"`),
+        pb.collection('profiles').getFirstListItem(pb.filter('owner_user = {:userId}', { userId })),
         pb.collection('trees').getFullList<TreeSummary>({ sort: '-created' }),
         getFileToken(),
       ]);
 
       const [portraitList, shareList] = await Promise.all([
         pb.collection('portraits').getFullList<AlbumPortrait>({
-          filter: `profile = "${profile.id}"`,
+          filter: pb.filter('profile = {:profileId}', { profileId: profile.id }),
           sort: '-taken_at,-created',
         }),
         pb.collection('portrait_shares').getFullList<PortraitShareRecord>({
-          filter: `portrait.profile = "${profile.id}"`,
+          filter: pb.filter('portrait.profile = {:profileId}', { profileId: profile.id }),
         }),
       ]);
 
@@ -65,7 +67,9 @@
   }
 
   $effect(() => {
-    void loadAlbum();
+    const userId = auth.user?.id;
+    if (!userId) return;
+    void untrack(() => loadAlbum(true));
   });
 
   async function toggleShare(portraitId: string, treeId: string) {

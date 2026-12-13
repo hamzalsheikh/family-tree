@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import NodeSlideshowModal from '../components/slideshow/NodeSlideshowModal.svelte';
   import PortraitUploadModal from '../components/slideshow/PortraitUploadModal.svelte';
   import AddRelativeModal from '../components/tree/AddRelativeModal.svelte';
@@ -18,6 +19,19 @@
   let loading = $state(true);
   let errorMessage = $state('');
   let copiedInvite = $state(false);
+  let refreshingToken = false;
+
+  async function refreshFileToken() {
+    if (refreshingToken) return;
+    refreshingToken = true;
+    try {
+      fileToken = await getFileToken(true);
+    } catch {
+      // Ignore refresh errors; browser keeps fallback state.
+    } finally {
+      refreshingToken = false;
+    }
+  }
 
   let selectedPerson = $state<GraphPerson | null>(null);
   let addRelativeOpen = $state(false);
@@ -36,9 +50,8 @@
       : { minYear: currentYear, maxYear: currentYear },
   );
 
-  async function loadGraph(id: string) {
-    const firstLoad = graph === null;
-    if (firstLoad) {
+  async function loadGraph(id: string, showSpinner = false) {
+    if (showSpinner) {
       loading = true;
     }
     errorMessage = '';
@@ -62,7 +75,10 @@
   }
 
   $effect(() => {
-    void loadGraph(treeId);
+    const id = treeId;
+    selectedPerson = null;
+    scrubberYear = currentYear;
+    void untrack(() => loadGraph(id, true));
   });
 
   const searchMatches = $derived.by(() => {
@@ -105,6 +121,9 @@
         },
         onAddPhoto: (person) => {
           uploadTargetPerson = person;
+        },
+        onImageError: () => {
+          void refreshFileToken();
         },
       },
     );

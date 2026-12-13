@@ -49,4 +49,65 @@ func Register(app core.App) {
 		}
 		return e.Next()
 	})
+
+	// Always set uploaded_by to the authenticated caller on client portrait uploads.
+	app.OnRecordCreateRequest("portraits").BindFunc(func(e *core.RecordRequestEvent) error {
+		if e.Auth != nil && !e.Auth.IsSuperuser() {
+			e.Record.Set("uploaded_by", e.Auth.Id)
+		}
+		return e.Next()
+	})
+
+	// Prevent direct client updates from mutating people.profile or people.tree (claiming goes through /join).
+	app.OnRecordUpdateRequest("people").BindFunc(func(e *core.RecordRequestEvent) error {
+		if e.Auth != nil && !e.Auth.IsSuperuser() {
+			orig := e.Record.Original()
+			if e.Record.GetString("profile") != orig.GetString("profile") {
+				return e.ForbiddenError("cannot modify profile directly", nil)
+			}
+			if e.Record.GetString("tree") != orig.GetString("tree") {
+				return e.ForbiddenError("cannot move person to another tree", nil)
+			}
+		}
+		return e.Next()
+	})
+
+	// Enforce same-tree integrity on unions.
+	app.OnRecordValidate("unions").BindFunc(func(e *core.RecordEvent) error {
+		treeID := e.Record.GetString("tree")
+		p1ID := e.Record.GetString("partner1")
+		p2ID := e.Record.GetString("partner2")
+
+		if p1ID != "" && p1ID == p2ID {
+			return errors.New("union partners must be distinct people")
+		}
+
+		p1, err := e.App.FindRecordById("people", p1ID)
+		if err != nil || p1.GetString("tree") != treeID {
+			return errors.New("partner1 must belong to the same tree as the union")
+		}
+		if p2ID != "" {
+			p2, err := e.App.FindRecordById("people", p2ID)
+			if err != nil || p2.GetString("tree") != treeID {
+				return errors.New("partner2 must belong to the same tree as the union")
+			}
+		}
+		return e.Next()
+	})
+
+	// Enforce same-tree integrity on union_children.
+	app.OnRecordValidate("union_children").BindFunc(func(e *core.RecordEvent) error {
+		treeID := e.Record.GetString("tree")
+
+		u, err := e.App.FindRecordById("unions", e.Record.GetString("union"))
+		if err != nil || u.GetString("tree") != treeID {
+			return errors.New("union must belong to the same tree")
+		}
+
+		child, err := e.App.FindRecordById("people", e.Record.GetString("child"))
+		if err != nil || child.GetString("tree") != treeID {
+			return errors.New("child must belong to the same tree")
+		}
+		return e.Next()
+	})
 }
