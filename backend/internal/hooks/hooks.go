@@ -5,12 +5,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/core"
 )
 
 // Register wires PocketBase record lifecycle hooks.
-func Register(app *pocketbase.PocketBase) {
+func Register(app core.App) {
 	// Auto-create a personal profile atomically when a new user signs up.
 	app.OnRecordCreateExecute("users").BindFunc(func(e *core.RecordEvent) error {
 		if err := e.Next(); err != nil {
