@@ -1,4 +1,5 @@
 <script lang="ts">
+  import NodeSlideshowModal from '../components/slideshow/NodeSlideshowModal.svelte';
   import PortraitUploadModal from '../components/slideshow/PortraitUploadModal.svelte';
   import AddRelativeModal from '../components/tree/AddRelativeModal.svelte';
   import TreeCanvas from '../components/tree/TreeCanvas.svelte';
@@ -39,6 +40,9 @@
       ]);
       graph = graphRes;
       fileToken = token;
+      if (selectedPerson) {
+        selectedPerson = graphRes.people.find((p) => p.id === selectedPerson!.id) ?? null;
+      }
     } catch (err) {
       errorMessage = err instanceof Error ? err.message : 'Could not load family tree.';
     } finally {
@@ -209,62 +213,29 @@
       </div>
     {:else}
       <TreeCanvas nodes={layout.nodes} edges={layout.edges} {focusNodeId} {focusTick} />
-
-      {#if selectedPerson}
-        <aside class="absolute top-4 right-4 z-10 w-72 rounded-2xl border border-stone-200 bg-white p-4 shadow-md">
-          <div class="flex items-start justify-between gap-2">
-            <div>
-              <h2 class="text-base font-semibold text-stone-900">{selectedPerson.display_name}</h2>
-              <p class="text-xs text-stone-500">
-                {selectedPerson.claimed ? 'Claimed member' : 'Unclaimed placeholder'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onclick={() => (selectedPerson = null)}
-              aria-label="Close details"
-              class="rounded-md px-2 py-0.5 text-sm text-stone-500 hover:bg-stone-100"
-            >
-              ×
-            </button>
-          </div>
-
-          {#if selectedPerson.birth_date}
-            <p class="mt-2 text-xs text-stone-600">
-              Born: {formatPartialDate(selectedPerson.birth_date, selectedPerson.birth_precision)}
-            </p>
-          {/if}
-
-          <div class="mt-4 flex gap-2">
-            {#if !selectedPerson.claimed || selectedPerson.owned_by_me}
-              <button
-                type="button"
-                onclick={() => {
-                  uploadTargetPerson = selectedPerson;
-                }}
-                class="flex-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
-              >
-                + Add Photo
-              </button>
-            {/if}
-            <button
-              type="button"
-              onclick={() => {
-                addRelativeOpen = true;
-              }}
-              class="flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
-            >
-              + Add Relative
-            </button>
-          </div>
-          <p class="mt-3 text-xs text-stone-400">
-            Full portrait slideshow & timeline strip arrive next.
-          </p>
-        </aside>
-      {/if}
     {/if}
   </div>
 </div>
+
+{#if selectedPerson && graph && !addRelativeOpen && !uploadTargetPerson}
+  <NodeSlideshowModal
+    person={selectedPerson}
+    people={graph.people}
+    unions={graph.unions}
+    unionChildren={graph.union_children}
+    portraits={graph.portraits}
+    {fileToken}
+    onClose={() => (selectedPerson = null)}
+    onAddPhoto={(p) => {
+      uploadTargetPerson = p;
+    }}
+    onAddRelative={() => {
+      addRelativeOpen = true;
+    }}
+    onSelectPerson={(p) => focusPerson(p)}
+    onUpdated={() => loadGraph(treeId)}
+  />
+{/if}
 
 {#if addRelativeOpen && graph}
   <AddRelativeModal
