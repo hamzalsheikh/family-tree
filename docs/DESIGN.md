@@ -1,7 +1,6 @@
-# FamilyTree — Architecture & MVP Design Blueprint
+# FamilyTree — Architecture & Design
 
-> Status: **Design Locked (Pre-Implementation)**  
-> Last Updated: 2026-12-12
+> For implementation phases, MVP scope trade-offs, and post-MVP ideas, see [ROADMAP.md](ROADMAP.md). For implementation-time technical decisions, see [DECISIONS.md](DECISIONS.md).
 
 ---
 
@@ -137,7 +136,9 @@ Registered in Go using `app.OnServe()`, `se.Router`, `apis.RequireAuth()`, and `
 ```text
 familytree/
 ├── docs/
-│   └── DESIGN.md                     # This blueprint & decision record
+│   ├── DESIGN.md                     # Architecture, schema, and API design
+│   ├── ROADMAP.md                    # Implementation phases, scope, and future ideas
+│   └── DECISIONS.md                  # Implementation decision log
 ├── deploy/
 │   ├── docker-compose.yml            # Local Garage object store (and optional app service)
 │   ├── garage.toml                   # Garage single-node local config
@@ -150,11 +151,11 @@ familytree/
 │   ├── migrations/                   # Version-controlled Go migrations (9 collections & indexes)
 │   ├── internal/
 │   │   ├── routes/
-│   │   │   ├── register.go           # Registers custom routes on app.OnServe()
+│   │   │   ├── routes.go             # Registers custom routes on app.OnServe()
 │   │   │   ├── trees.go              # POST /api/family/trees, GET /api/family/trees/{treeId}/graph
 │   │   │   └── invites.go            # GET/POST /api/family/invites/{code}[/join]
 │   │   └── hooks/
-│   │       └── rules.go              # Auto-create user profile on signup + record validation hooks
+│   │       └── hooks.go              # Auto-create user profile on signup + validation/integrity hooks
 │   ├── pb_public/                    # (gitignored) Built Svelte SPA (or embedded via //go:embed)
 │   └── pb_data/                      # (gitignored) Local SQLite DB & PocketBase runtime data
 ├── frontend/
@@ -190,52 +191,6 @@ familytree/
 │               └── TreeWorkspacePage.svelte
 ├── .env.example
 ├── .gitignore
+├── AGENTS.md
 └── README.md
 ```
-
----
-
-## 8. MVP Scope & Known Trade-Offs
-
-To keep the MVP lean without painting ourselves into a corner:
-
-### Included in MVP (Cheap & High-Impact)
-- **Back-relation API rules** (`tree.tree_memberships_via_tree.user ?= @request.auth.id`) so private family photos never leak across trees.
-- **Top-biased thumbnails** (`?thumb=256x256t`) so circular avatars frame faces cleanly.
-- **Env-driven Garage S3 config** applied at startup in `main.go` (no credentials committed to `migrations/`).
-- **Connected-tree join rule**: joiners who don't claim a placeholder must pick someone on the tree to link to, keeping the auto-layout single-component.
-- **Schema-ready `profiles`**: includes `owner_user` (nullable) and `managers[]` so **Managed Nodes** need zero schema migration later.
-
-### Explicitly Deferred Until Real Use Requires It
-- **Managed Profile UI**: Creating/sharing/handing over managed profiles for kids or elders across multiple trees (MVP uses **Placeholder** nodes for non-users).
-- **HEIC / EXIF sideways rotation handling**: iOS Safari typically converts HEIC to JPEG on file-picker upload; test real phone uploads first and add client Canvas normalization only if needed.
-- **Proactive file token refresh**: Simply refetch `pb.files.getToken()` if a portrait image fails to load.
-- **Atomic relative CRUD, cascade-safe deletion & cycle detection**: Use standard PocketBase SDK calls for adding relatives in MVP, and block deleting a person who still has active union/child relationships.
-- **Duplicate union guards, invite link rotation & partial-date edge cases**: Polish once the core tree + timeline flow is live.
-
----
-
-## 9. Phased Implementation Roadmap
-
-1. **Phase 1 — Local Foundation, Garage & Auth**
-   - Scaffold `deploy/` (Garage local Docker Compose, `garage.toml`, `garage-init.sh`), `backend/go.mod`, and `cmd/server/main.go` embedding PocketBase with env-driven Garage S3 config and `migratecmd.MustRegister`.
-   - Create Go `migrations/` for the 9 collections and indexes, plus `internal/hooks/rules.go` (auto-create user `profile`) and `internal/routes/` (`trees.go`, `invites.go`).
-   - Scaffold `frontend/` (Svelte 5 + Vite + Tailwind + `pocketbase` SDK) with Auth, My Trees hub, and `/join/{code}` pages.
-2. **Phase 2 — Interactive Auto-Layout Tree Canvas**
-   - Build `GET /api/family/trees/{treeId}/graph` and client-side genealogy auto-layout adapter.
-   - Integrate `@xyflow/svelte` v2 with circular portrait nodes (claimed solid ring vs. placeholder dashed ring), quick-add Parent/Partner/Child modals, and node search/focus.
-3. **Phase 3 — Garage Portrait Pipeline, Personal Album & Node Slideshow**
-   - Wire `portraits.image` uploads (Protected=true, `256x256t` thumbnails) backed by Garage + file token helper in `pb.ts`.
-   - Build **AlbumPage** (personal portrait album + per-tree share toggles), **PortraitUploadModal** (`day | month | year`, pre-checked tree shares), and click-a-node expanded **NodeSlideshowModal** (merged timeline, full uncropped originals, captions/dates, play/pause) with **TimelineStrip** below it.
-4. **Phase 4 — Whole-Tree Time-Travel & Family Album**
-   - Add bottom **TimeScrubber** (earliest year to today + Play/Pause) that crossfades circular node portraits to that point in time, dims nodes before birth, and marks memorial state after death.
-   - Add fullscreen **FamilySlideshowModal** supporting chronological all-time playback or filtering to a chosen year/era.
-
----
-
-## 10. Post-MVP / Future Ideas (Explicitly Deferred)
-
-- **Managed Nodes UI**: Multi-manager profiles (e.g., both parents managing a child's single album shared into both grandparents' trees, with handoff to Claimed when the child gets an account).
-- **Periodic Portrait Prompts**: Gentle yearly/monthly reminders, birthday "Portrait Day" prompts, or BeReal-style recap unlocks.
-- **iPhone Home Screen Tiles / Widgets**: Read-only album feed endpoint for iOS Shortcuts, Apple Photos Shared Album export, or a future native iOS WidgetKit companion app.
-- **Exports & Auth Expansion**: Downloadable ZIP archives or rendered slideshow videos, per-person invite links, invite link rotation, and OAuth2/OIDC providers via PocketBase.
