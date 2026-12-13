@@ -17,6 +17,7 @@ func Register(app core.App) {
 		family := se.Router.Group("/api/family")
 		family.Bind(apis.RequireAuth())
 		family.POST("/trees", handleCreateTree)
+		family.GET("/trees/{treeId}/graph", handleGetTreeGraph)
 		family.GET("/invites/{code}", handleGetInvite)
 		family.POST("/invites/{code}/join", handleJoinInvite)
 

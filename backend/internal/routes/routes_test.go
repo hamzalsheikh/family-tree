@@ -13,6 +13,7 @@ import (
 	"github.com/pocketbase/dbx"
 	"github.com/pocketbase/pocketbase/core"
 	"github.com/pocketbase/pocketbase/tests"
+	"github.com/pocketbase/pocketbase/tools/filesystem"
 )
 
 func setupTestApp(t testing.TB) *tests.TestApp {
@@ -256,4 +257,187 @@ func TestJoinByLinkingToExistingPerson(t *testing.T) {
 		},
 	}
 	join.Test(t)
+}
+
+func TestGetTreeGraph(t *testing.T) {
+	app := setupTestApp(t)
+	owner, ownerToken := createUserAndToken(t, app, "owner@example.com", "Maya Patel")
+	_, outsiderToken := createUserAndToken(t, app, "outsider@example.com", "Outsider")
+
+	ownerProf, err := app.FindFirstRecordByFilter("profiles", "owner_user = {:id}", dbx.Params{"id": owner.Id})
+	if err != nil {
+		t.Fatalf("find owner profile: %v", err)
+	}
+	ownerProf.Set("display_name", "Maya P. (Profile)")
+	ownerProf.Set("birth_date", "1992-03-14")
+	ownerProf.Set("birth_precision", "day")
+	if err := app.Save(ownerProf); err != nil {
+		t.Fatalf("update owner profile: %v", err)
+	}
+
+	treesCol, _ := app.FindCollectionByNameOrId("trees")
+	tree := core.NewRecord(treesCol)
+	tree.Set("name", "Patel Family")
+	tree.Set("invite_code", "graphcode1")
+	tree.Set("created_by", owner.Id)
+	if err := app.Save(tree); err != nil {
+		t.Fatalf("save tree: %v", err)
+	}
+
+	membershipsCol, _ := app.FindCollectionByNameOrId("tree_memberships")
+	mem := core.NewRecord(membershipsCol)
+	mem.Set("tree", tree.Id)
+	mem.Set("user", owner.Id)
+	mem.Set("role", "owner")
+	if err := app.Save(mem); err != nil {
+		t.Fatalf("save membership: %v", err)
+	}
+
+	peopleCol, _ := app.FindCollectionByNameOrId("people")
+	ownerNode := core.NewRecord(peopleCol)
+	ownerNode.Set("tree", tree.Id)
+	ownerNode.Set("profile", ownerProf.Id)
+	ownerNode.Set("display_name", "Stale Placeholder Name")
+	if err := app.Save(ownerNode); err != nil {
+		t.Fatalf("save owner node: %v", err)
+	}
+
+	placeholder := core.NewRecord(peopleCol)
+	placeholder.Set("tree", tree.Id)
+	placeholder.Set("display_name", "Grandma")
+	placeholder.Set("birth_date", "1942-01-01")
+	placeholder.Set("birth_precision", "year")
+	if err := app.Save(placeholder); err != nil {
+		t.Fatalf("save placeholder: %v", err)
+	}
+
+	unionsCol, _ := app.FindCollectionByNameOrId("unions")
+	u := core.NewRecord(unionsCol)
+	u.Set("tree", tree.Id)
+	u.Set("partner1", placeholder.Id)
+	if err := app.Save(u); err != nil {
+		t.Fatalf("save union: %v", err)
+	}
+
+	ucCol, _ := app.FindCollectionByNameOrId("union_children")
+	uc := core.NewRecord(ucCol)
+	uc.Set("tree", tree.Id)
+	uc.Set("union", u.Id)
+	uc.Set("child", ownerNode.Id)
+	if err := app.Save(uc); err != nil {
+		t.Fatalf("save union_child: %v", err)
+	}
+
+	// Seed 3 portraits: 1 tree-owned (1975), 1 shared album (2020), 1 unshared album (2024).
+	pngBytes := []byte{
+		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+		0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+		0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+		0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+		0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+		0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+		0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+		0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+		0x42, 0x60, 0x82,
+	}
+	portraitsCol, _ := app.FindCollectionByNameOrId("portraits")
+
+	savePortrait := func(profileID, personID, takenAt, caption string) *core.Record {
+		f, err := filesystem.NewFileFromBytes(pngBytes, "p.png")
+		if err != nil {
+			t.Fatalf("new file: %v", err)
+		}
+		rec := core.NewRecord(portraitsCol)
+		rec.Set("profile", profileID)
+		rec.Set("person", personID)
+		rec.Set("uploaded_by", owner.Id)
+		rec.Set("image", f)
+		rec.Set("taken_at", takenAt)
+		rec.Set("date_precision", "year")
+		rec.Set("caption", caption)
+		if err := app.Save(rec); err != nil {
+			t.Fatalf("save portrait %s: %v", caption, err)
+		}
+		return rec
+	}
+
+	savePortrait("", placeholder.Id, "1975-01-01", "Grandma 1975")
+	sharedAlbum := savePortrait(ownerProf.Id, "", "2020-01-01", "Maya Shared")
+	savePortrait(ownerProf.Id, "", "2024-01-01", "Maya Private")
+
+	sharesCol, _ := app.FindCollectionByNameOrId("portrait_shares")
+	share := core.NewRecord(sharesCol)
+	share.Set("portrait", sharedAlbum.Id)
+	share.Set("tree", tree.Id)
+	if err := app.Save(share); err != nil {
+		t.Fatalf("save portrait_share: %v", err)
+	}
+
+	// 1. Non-member is rejected with 403.
+	forbidden := tests.ApiScenario{
+		Name:   "non-member cannot load tree graph",
+		Method: http.MethodGet,
+		URL:    "/api/family/trees/" + tree.Id + "/graph",
+		Headers: map[string]string{
+			"Authorization": outsiderToken,
+		},
+		ExpectedStatus:        http.StatusForbidden,
+		ExpectedContent:       []string{`"status":403`},
+		TestAppFactory:        func(t testing.TB) *tests.TestApp { return app },
+		DisableTestAppCleanup: true,
+	}
+	forbidden.Test(t)
+
+	// 2. Member receives resolved graph with merged, chronologically sorted visible portraits only.
+	allowed := tests.ApiScenario{
+		Name:   "member loads resolved graph and visible portraits",
+		Method: http.MethodGet,
+		URL:    "/api/family/trees/" + tree.Id + "/graph",
+		Headers: map[string]string{
+			"Authorization": ownerToken,
+		},
+		ExpectedStatus: http.StatusOK,
+		ExpectedContent: []string{
+			`"name":"Patel Family"`,
+			`"display_name":"Maya P. (Profile)"`,
+			`"display_name":"Grandma"`,
+			`"caption":"Grandma 1975"`,
+			`"caption":"Maya Shared"`,
+		},
+		NotExpectedContent: []string{
+			`"Maya Private"`,
+			`"Stale Placeholder Name"`,
+		},
+		TestAppFactory: func(t testing.TB) *tests.TestApp { return app },
+		AfterTestFunc: func(t testing.TB, app *tests.TestApp, res *http.Response) {
+			var payload struct {
+				People        []map[string]any `json:"people"`
+				Unions        []map[string]any `json:"unions"`
+				UnionChildren []map[string]any `json:"union_children"`
+				Portraits     []struct {
+					PersonID string `json:"person_id"`
+					Source   string `json:"source"`
+					TakenAt  string `json:"taken_at"`
+					Caption  string `json:"caption"`
+				} `json:"portraits"`
+			}
+			if err := json.NewDecoder(res.Body).Decode(&payload); err != nil {
+				t.Fatalf("decode graph response: %v", err)
+			}
+			if len(payload.People) != 2 || len(payload.Unions) != 1 || len(payload.UnionChildren) != 1 {
+				t.Fatalf("unexpected graph counts: people=%d unions=%d children=%d",
+					len(payload.People), len(payload.Unions), len(payload.UnionChildren))
+			}
+			if len(payload.Portraits) != 2 {
+				t.Fatalf("expected 2 visible portraits, got %d", len(payload.Portraits))
+			}
+			if payload.Portraits[0].Caption != "Grandma 1975" || payload.Portraits[0].Source != "tree" {
+				t.Fatalf("unexpected first portrait: %+v", payload.Portraits[0])
+			}
+			if payload.Portraits[1].Caption != "Maya Shared" || payload.Portraits[1].Source != "album" || payload.Portraits[1].PersonID != ownerNode.Id {
+				t.Fatalf("unexpected second portrait: %+v", payload.Portraits[1])
+			}
+		},
+	}
+	allowed.Test(t)
 }
