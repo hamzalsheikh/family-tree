@@ -1,0 +1,22 @@
+# Environment files
+.env
+.env.local
+
+# PocketBase runtime & built frontend
+backend/pb_data/
+backend/pb_public/
+backend/bin/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.svelte-kit/
+
+# Local Garage data (if bind-mounted)
+deploy/garage-data/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
