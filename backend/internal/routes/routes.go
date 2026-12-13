@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/pocketbase/pocketbase"
+	"github.com/pocketbase/pocketbase/apis"
 	"github.com/pocketbase/pocketbase/core"
 )
 
@@ -13,6 +14,13 @@ func Register(app *pocketbase.PocketBase) {
 		se.Router.GET("/api/family/health", func(e *core.RequestEvent) error {
 			return e.JSON(http.StatusOK, map[string]string{"status": "ok"})
 		})
+
+		family := se.Router.Group("/api/family")
+		family.Bind(apis.RequireAuth())
+		family.POST("/trees", handleCreateTree)
+		family.GET("/invites/{code}", handleGetInvite)
+		family.POST("/invites/{code}/join", handleJoinInvite)
+
 		return se.Next()
 	})
 }
