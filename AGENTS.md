@@ -12,7 +12,7 @@ Concise operating rules for AI coding agents working in this repository. Archite
 ## Commands
 - **Backend tests & vet:** `cd backend && go vet ./... && go test -v ./...`
 - **Backend dev server:** `cd backend && go run ./cmd/server serve`
-- **Frontend type check:** `cd frontend && npm run check`
+- **Frontend type check & tests:** `cd frontend && npm run check && npm test`
 - **Frontend dev server:** `cd frontend && npm run dev` (proxies `/api` to `127.0.0.1:8090`)
 - **Local Garage S3:** `docker compose -f deploy/docker-compose.yml up -d && ./deploy/garage-init.sh`
 
