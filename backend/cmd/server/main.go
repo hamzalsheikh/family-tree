@@ -7,6 +7,7 @@ import (
 
 	"familytree/backend/internal/hooks"
 	"familytree/backend/internal/routes"
+	_ "familytree/backend/migrations"
 
 	"github.com/pocketbase/pocketbase"
 	"github.com/pocketbase/pocketbase/apis"
