@@ -2,11 +2,13 @@
   import NodeSlideshowModal from '../components/slideshow/NodeSlideshowModal.svelte';
   import PortraitUploadModal from '../components/slideshow/PortraitUploadModal.svelte';
   import AddRelativeModal from '../components/tree/AddRelativeModal.svelte';
+  import TimeScrubber from '../components/tree/TimeScrubber.svelte';
   import TreeCanvas from '../components/tree/TreeCanvas.svelte';
   import { formatPartialDate } from '../dates';
   import { buildGenealogyLayout } from '../layout/genealogy';
   import { buildPortraitUrl, getFileToken, pb } from '../pb';
   import { router } from '../router.svelte';
+  import { computeTreeYearBounds } from '../timeline';
   import type { GraphPerson, TreeGraphResponse } from '../types';
 
   let { treeId }: { treeId: string } = $props();
@@ -24,6 +26,15 @@
   let searchQuery = $state('');
   let focusNodeId = $state<string | null>(null);
   let focusTick = $state(0);
+
+  const currentYear = new Date().getFullYear();
+  let scrubberYear = $state(currentYear);
+
+  const yearBounds = $derived(
+    graph
+      ? computeTreeYearBounds(graph.people, graph.portraits, currentYear)
+      : { minYear: currentYear, maxYear: currentYear },
+  );
 
   async function loadGraph(id: string) {
     const firstLoad = graph === null;
@@ -79,6 +90,7 @@
       graph.union_children,
       graph.portraits,
       {
+        scrubberYear,
         resolvePortraitUrl: (pt) =>
           fileToken
             ? buildPortraitUrl(
@@ -215,6 +227,10 @@
       <TreeCanvas nodes={layout.nodes} edges={layout.edges} {focusNodeId} {focusTick} />
     {/if}
   </div>
+
+  {#if graph}
+    <TimeScrubber minYear={yearBounds.minYear} maxYear={yearBounds.maxYear} bind:year={scrubberYear} />
+  {/if}
 </div>
 
 {#if selectedPerson && graph && !addRelativeOpen && !uploadTargetPerson}

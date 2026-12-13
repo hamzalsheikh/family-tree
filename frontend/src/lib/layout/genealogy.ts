@@ -1,4 +1,5 @@
 import type { Edge, Node } from '@xyflow/svelte';
+import { resolvePersonAtYear } from '../timeline';
 import type { GraphPerson, GraphPortrait, GraphUnion, GraphUnionChild } from '../types';
 
 export interface PersonNodeData extends Record<string, unknown> {
@@ -18,6 +19,7 @@ export interface UnionNodeData extends Record<string, unknown> {
 export type FamilyNode = Node<PersonNodeData, 'person'> | Node<UnionNodeData, 'union'>;
 
 export interface LayoutOptions {
+  scrubberYear?: number;
   resolvePortraitUrl?: (portrait: GraphPortrait) => string;
   onSelectPerson?: (person: GraphPerson) => void;
   onAddPhoto?: (person: GraphPerson) => void;
@@ -200,8 +202,24 @@ export function buildGenealogyLayout(
   for (const p of people) {
     const pos = personPos.get(p.id) ?? { x: 0, y: 0 };
     const personPortraits = portraitsByPerson.get(p.id) ?? [];
-    const latest = personPortraits.length > 0 ? personPortraits[personPortraits.length - 1] : null;
-    const portraitUrl = latest && options.resolvePortraitUrl ? options.resolvePortraitUrl(latest) : null;
+
+    let chosenPortrait: GraphPortrait | null;
+    let dimmed = false;
+    let memorial = Boolean(p.death_date);
+
+    if (options.scrubberYear !== undefined) {
+      const state = resolvePersonAtYear(p, personPortraits, options.scrubberYear);
+      chosenPortrait = state.portrait;
+      dimmed = state.unborn;
+      memorial = state.memorial;
+    } else {
+      chosenPortrait = personPortraits.length > 0 ? personPortraits[personPortraits.length - 1] : null;
+    }
+
+    const portraitUrl =
+      chosenPortrait && options.resolvePortraitUrl
+        ? options.resolvePortraitUrl(chosenPortrait)
+        : null;
 
     nodes.push({
       id: p.id,
@@ -212,8 +230,8 @@ export function buildGenealogyLayout(
         person: p,
         portraitUrl,
         portraitCount: personPortraits.length,
-        dimmed: false,
-        memorial: Boolean(p.death_date),
+        dimmed,
+        memorial,
         onSelect: options.onSelectPerson,
         onAddPhoto:
           !p.claimed || p.owned_by_me ? options.onAddPhoto : undefined,

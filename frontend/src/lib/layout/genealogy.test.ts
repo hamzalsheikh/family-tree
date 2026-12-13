@@ -137,4 +137,57 @@ describe('buildGenealogyLayout', () => {
     expect(other.type === 'person' && other.data.onAddPhoto).toBeUndefined();
     expect(placeholder.type === 'person' && placeholder.data.onAddPhoto).toBe(onAddPhoto);
   });
+
+  it('updates node portraits, dimming, and memorial flags based on scrubberYear', () => {
+    const people = [
+      makePerson('gp', 'Grandma', { birth_date: '1940-01-01', death_date: '2018-01-01' }),
+      makePerson('child', 'Maya', { birth_date: '2000-01-01' }),
+    ];
+    const portraits: GraphPortrait[] = [
+      {
+        id: 'pt1',
+        collection_id: 'c',
+        person_id: 'gp',
+        source: 'tree',
+        image: '1970.jpg',
+        taken_at: '1970-01-01',
+        date_precision: 'year',
+        uploaded_by: 'u1',
+        created: '2026-01-01',
+      },
+      {
+        id: 'pt2',
+        collection_id: 'c',
+        person_id: 'gp',
+        source: 'tree',
+        image: '2010.jpg',
+        taken_at: '2010-01-01',
+        date_precision: 'year',
+        uploaded_by: 'u1',
+        created: '2026-01-02',
+      },
+    ];
+
+    const at1980 = buildGenealogyLayout(people, [], [], portraits, {
+      scrubberYear: 1980,
+      resolvePortraitUrl: (pt) => `/img/${pt.image}`,
+    });
+    const gp1980 = at1980.nodes.find((n) => n.id === 'gp')!;
+    const child1980 = at1980.nodes.find((n) => n.id === 'child')!;
+
+    expect(gp1980.type === 'person' && gp1980.data.portraitUrl).toBe('/img/1970.jpg');
+    expect(gp1980.type === 'person' && gp1980.data.memorial).toBe(false);
+    expect(child1980.type === 'person' && child1980.data.dimmed).toBe(true);
+
+    const at2020 = buildGenealogyLayout(people, [], [], portraits, {
+      scrubberYear: 2020,
+      resolvePortraitUrl: (pt) => `/img/${pt.image}`,
+    });
+    const gp2020 = at2020.nodes.find((n) => n.id === 'gp')!;
+    const child2020 = at2020.nodes.find((n) => n.id === 'child')!;
+
+    expect(gp2020.type === 'person' && gp2020.data.portraitUrl).toBe('/img/2010.jpg');
+    expect(gp2020.type === 'person' && gp2020.data.memorial).toBe(true);
+    expect(child2020.type === 'person' && child2020.data.dimmed).toBe(false);
+  });
 });

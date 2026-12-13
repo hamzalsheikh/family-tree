@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Handle, Position, type NodeProps } from '@xyflow/svelte';
+  import { fade } from 'svelte/transition';
   import type { PersonNodeData } from '../../layout/genealogy';
 
   let { data }: NodeProps & { data: PersonNodeData } = $props();
@@ -43,16 +44,29 @@
         : 'border-2 border-dashed border-stone-400 bg-stone-50'}"
     >
       {#if data.portraitUrl}
-        <img
-          src={data.portraitUrl}
-          alt={data.person.display_name}
-          class="h-full w-full object-cover"
-          draggable="false"
-        />
+        {#key data.portraitUrl}
+          <img
+            in:fade={{ duration: 220 }}
+            src={data.portraitUrl}
+            alt={data.person.display_name}
+            class="h-full w-full object-cover {data.memorial ? 'grayscale-[35%]' : ''}"
+            draggable="false"
+          />
+        {/key}
       {:else}
         <span class="text-xl font-semibold tracking-wide text-stone-500">{initials}</span>
       {/if}
     </button>
+
+    {#if data.memorial}
+      <span
+        title="In memory"
+        aria-label="In memory"
+        class="pointer-events-none absolute -top-0.5 -left-0.5 flex h-5 w-5 items-center justify-center rounded-full border border-stone-200 bg-white text-[10px] text-stone-500 shadow-xs"
+      >
+        ✦
+      </span>
+    {/if}
 
     {#if data.onAddPhoto}
       <button
