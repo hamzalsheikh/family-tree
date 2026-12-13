@@ -1,4 +1,5 @@
 <script lang="ts">
+  import PortraitUploadModal from '../components/slideshow/PortraitUploadModal.svelte';
   import AddRelativeModal from '../components/tree/AddRelativeModal.svelte';
   import TreeCanvas from '../components/tree/TreeCanvas.svelte';
   import { formatPartialDate } from '../dates';
@@ -16,7 +17,8 @@
   let copiedInvite = $state(false);
 
   let selectedPerson = $state<GraphPerson | null>(null);
-  let addRelativeAnchor = $state<GraphPerson | null>(null);
+  let addRelativeOpen = $state(false);
+  let uploadTargetPerson = $state<GraphPerson | null>(null);
 
   let searchQuery = $state('');
   let focusNodeId = $state<string | null>(null);
@@ -85,8 +87,8 @@
         onSelectPerson: (person) => {
           selectedPerson = person;
         },
-        onAddRelative: (person) => {
-          addRelativeAnchor = person;
+        onAddPhoto: (person) => {
+          uploadTargetPerson = person;
         },
       },
     );
@@ -103,10 +105,15 @@
   }
 
   async function handleRelativeCreated(newPersonId: string) {
-    addRelativeAnchor = null;
+    addRelativeOpen = false;
     await loadGraph(treeId);
     focusNodeId = newPersonId;
     focusTick += 1;
+  }
+
+  async function handlePortraitUploaded() {
+    uploadTargetPerson = null;
+    await loadGraph(treeId);
   }
 </script>
 
@@ -167,6 +174,14 @@
 
         <button
           type="button"
+          onclick={() => (addRelativeOpen = true)}
+          class="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+        >
+          + Add Relative
+        </button>
+
+        <button
+          type="button"
           onclick={copyInviteLink}
           class="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
         >
@@ -221,18 +236,29 @@
           {/if}
 
           <div class="mt-4 flex gap-2">
+            {#if !selectedPerson.claimed || selectedPerson.owned_by_me}
+              <button
+                type="button"
+                onclick={() => {
+                  uploadTargetPerson = selectedPerson;
+                }}
+                class="flex-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+              >
+                + Add Photo
+              </button>
+            {/if}
             <button
               type="button"
               onclick={() => {
-                addRelativeAnchor = selectedPerson;
+                addRelativeOpen = true;
               }}
-              class="flex-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-800"
+              class="flex-1 rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-medium text-stone-700 hover:bg-stone-100"
             >
               + Add Relative
             </button>
           </div>
           <p class="mt-3 text-xs text-stone-400">
-            Portrait slideshow & editing arrive in Phase 3.
+            Full portrait slideshow & timeline strip arrive next.
           </p>
         </aside>
       {/if}
@@ -240,13 +266,23 @@
   </div>
 </div>
 
-{#if addRelativeAnchor && graph}
+{#if addRelativeOpen && graph}
   <AddRelativeModal
     treeId={graph.tree.id}
-    anchorPerson={addRelativeAnchor}
+    people={graph.people}
+    initialAnchorId={selectedPerson?.id}
     unions={graph.unions}
     unionChildren={graph.union_children}
-    onClose={() => (addRelativeAnchor = null)}
+    onClose={() => (addRelativeOpen = false)}
     onCreated={handleRelativeCreated}
+  />
+{/if}
+
+{#if uploadTargetPerson && graph}
+  <PortraitUploadModal
+    targetPerson={uploadTargetPerson}
+    currentTreeId={graph.tree.id}
+    onClose={() => (uploadTargetPerson = null)}
+    onUploaded={handlePortraitUploaded}
   />
 {/if}

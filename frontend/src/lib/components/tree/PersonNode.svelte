@@ -54,15 +54,15 @@
       {/if}
     </button>
 
-    {#if data.onAddRelative}
+    {#if data.onAddPhoto}
       <button
         type="button"
-        aria-label="Add relative for {data.person.display_name}"
-        title="Add parent, partner, or child"
+        aria-label="Add photo for {data.person.display_name}"
+        title="Add photo"
         onpointerdown={(event) => event.stopPropagation()}
         onclick={(event) => {
           event.stopPropagation();
-          data.onAddRelative?.(data.person);
+          data.onAddPhoto?.(data.person);
         }}
         class="nodrag nopan absolute -right-1 -bottom-1 z-10 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border border-stone-200 bg-white text-sm font-bold text-stone-700 shadow-sm transition hover:border-emerald-600 hover:bg-emerald-700 hover:text-white"
       >

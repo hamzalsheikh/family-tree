@@ -118,4 +118,23 @@ describe('buildGenealogyLayout', () => {
     // 1 parent->union edge + 1 union->child edge.
     expect(edges).toHaveLength(2);
   });
+
+  it('wires onAddPhoto only for placeholders or nodes owned by the current user', () => {
+    const onAddPhoto = () => {};
+    const people = [
+      makePerson('me', 'Me', { claimed: true, owned_by_me: true }),
+      makePerson('other', 'Sibling', { claimed: true, owned_by_me: false }),
+      makePerson('placeholder', 'Grandma', { claimed: false, owned_by_me: false }),
+    ];
+
+    const { nodes } = buildGenealogyLayout(people, [], [], [], { onAddPhoto });
+
+    const me = nodes.find((n) => n.id === 'me')!;
+    const other = nodes.find((n) => n.id === 'other')!;
+    const placeholder = nodes.find((n) => n.id === 'placeholder')!;
+
+    expect(me.type === 'person' && me.data.onAddPhoto).toBe(onAddPhoto);
+    expect(other.type === 'person' && other.data.onAddPhoto).toBeUndefined();
+    expect(placeholder.type === 'person' && placeholder.data.onAddPhoto).toBe(onAddPhoto);
+  });
 });

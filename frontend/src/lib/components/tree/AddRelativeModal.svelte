@@ -30,9 +30,14 @@
   } = $props();
 
   let dialogEl = $state<HTMLDialogElement | undefined>(undefined);
-  let anchorPersonId = $state(
-    initialAnchorId || people.find((p) => p.owned_by_me)?.id || people[0]?.id || '',
-  );
+  let anchorPersonId = $state('');
+
+  $effect(() => {
+    if (!anchorPersonId) {
+      anchorPersonId =
+        initialAnchorId || people.find((p) => p.owned_by_me)?.id || people[0]?.id || '';
+    }
+  });
   let relationship = $state<JoinRelationship>('child');
   let displayName = $state('');
   let birthPrecision = $state<DatePrecision>('year');
