@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AlbumPage from './lib/pages/AlbumPage.svelte';
   import AuthPage from './lib/pages/AuthPage.svelte';
   import JoinTreePage from './lib/pages/JoinTreePage.svelte';
   import TreesHubPage from './lib/pages/TreesHubPage.svelte';
@@ -62,21 +63,7 @@
     {:else if router.current.name === 'tree'}
       <TreeWorkspacePage treeId={router.current.treeId} />
     {:else if router.current.name === 'album'}
-      <main class="mx-auto max-w-4xl px-6 py-12">
-        <div class="rounded-2xl border border-stone-200 bg-white p-8">
-          <h1 class="text-xl font-semibold text-stone-900">My Portrait Album</h1>
-          <p class="mt-2 text-sm text-stone-600">
-            Personal portrait uploads and per-tree sharing come in Phase 3.
-          </p>
-          <button
-            type="button"
-            onclick={() => router.navigate('/')}
-            class="mt-4 rounded-lg border border-stone-300 px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-100"
-          >
-            Back to My Trees
-          </button>
-        </div>
-      </main>
+      <AlbumPage />
     {/if}
   </div>
 {/if}
