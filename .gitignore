@@ -7,6 +7,9 @@ backend/pb_data/
 backend/pb_public/
 backend/bin/
 
+# Local hosting / Pi deploy files
+hosting/
+
 # Frontend
 frontend/node_modules/
 frontend/dist/
